@@ -82,6 +82,13 @@ function loadSettings() {
 function updateActiveTargetSelect(targetLangs, activeTargetLang, nativeLang) {
   var select = $('#activeTargetSelect');
   select.innerHTML = '';
+
+  // Insert Auto option first
+  var autoOption = document.createElement('option');
+  autoOption.value = 'auto';
+  autoOption.textContent = t('auto');
+  select.appendChild(autoOption);
+
   var validLangs = targetLangs.filter(function(l) { return l !== nativeLang; });
   validLangs.forEach(function(lang) {
     var option = document.createElement('option');
@@ -89,7 +96,10 @@ function updateActiveTargetSelect(targetLangs, activeTargetLang, nativeLang) {
     option.textContent = LANG_NAMES[lang] || lang;
     select.appendChild(option);
   });
-  if (validLangs.indexOf(activeTargetLang) !== -1) {
+
+  if (activeTargetLang === 'auto') {
+    select.value = 'auto';
+  } else if (validLangs.indexOf(activeTargetLang) !== -1) {
     select.value = activeTargetLang;
   } else if (validLangs.length > 0) {
     select.value = validLangs[0];
@@ -160,13 +170,14 @@ $('#nativeLangSelect').addEventListener('change', function() {
   var activeTarget = $('#activeTargetSelect').value;
   updateActiveTargetSelect(targetLangs, activeTarget, nativeLang);
 
-  // Save
+  // Save — preserve 'auto' if currently selected
+  var activeVal = $('#activeTargetSelect').value;
   chrome.runtime.sendMessage({
     type: 'SAVE_SETTINGS',
     settings: {
       nativeLang: nativeLang,
       targetLangs: targetLangs,
-      activeTargetLang: $('#activeTargetSelect').value || targetLangs[0] || ''
+      activeTargetLang: activeVal || targetLangs[0] || ''
     }
   });
 });
@@ -182,11 +193,12 @@ $$('#targetLangGroup input[type="checkbox"]').forEach(function(cb) {
     var activeTarget = $('#activeTargetSelect').value;
     updateActiveTargetSelect(targetLangs, activeTarget, nativeLang);
 
+    var activeVal = $('#activeTargetSelect').value;
     chrome.runtime.sendMessage({
       type: 'SAVE_SETTINGS',
       settings: {
         targetLangs: targetLangs,
-        activeTargetLang: $('#activeTargetSelect').value || targetLangs[0] || ''
+        activeTargetLang: activeVal || targetLangs[0] || ''
       }
     });
   });

@@ -21,7 +21,7 @@ async function getSettings() {
     enabled: true,
     nativeLang: 'zh',
     targetLangs: ['en'],
-    activeTargetLang: 'en',
+    activeTargetLang: 'auto',
     ...data[STORAGE_SETTINGS_KEY]
   };
 }

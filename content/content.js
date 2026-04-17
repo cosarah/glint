@@ -29,12 +29,89 @@
     }
   });
 
-  function getTargetLang() {
-    return (cachedSettings && cachedSettings.activeTargetLang) || 'en';
-  }
-
   function getNativeLang() {
     return (cachedSettings && cachedSettings.nativeLang) || 'zh';
+  }
+
+  // --- Auto language detection ---
+
+  function isKanaChar(ch) {
+    var code = ch.charCodeAt(0);
+    // Hiragana
+    if (code >= 0x3040 && code <= 0x309F) return true;
+    // Katakana
+    if (code >= 0x30A0 && code <= 0x30FF) return true;
+    // Katakana Phonetic Extensions
+    if (code >= 0x31F0 && code <= 0x31FF) return true;
+    return false;
+  }
+
+  var cachedPageLang = null;
+
+  function detectPageLang() {
+    if (cachedPageLang !== null) return cachedPageLang;
+
+    // 1. <html lang> attribute
+    var htmlLang = (document.documentElement.lang || '').substring(0, 2).toLowerCase();
+    if (htmlLang === 'ja' || htmlLang === 'zh' || htmlLang === 'en') {
+      cachedPageLang = htmlLang;
+      return cachedPageLang;
+    }
+
+    // 2. Character statistics fallback (first 3000 non-empty chars of body)
+    var sample = (document.body && document.body.innerText || '').substring(0, 3000);
+    var latin = 0, cjk = 0, kana = 0, total = 0;
+    for (var i = 0; i < sample.length; i++) {
+      var ch = sample[i];
+      if (/\s/.test(ch)) continue;
+      total++;
+      if (/[a-zA-Z]/.test(ch)) { latin++; }
+      else if (isKanaChar(ch)) { kana++; }
+      else if (isCJKChar(ch)) { cjk++; }
+    }
+
+    if (total === 0) { cachedPageLang = 'en'; return 'en'; }
+    if (kana / total > 0.05) { cachedPageLang = 'ja'; }
+    else if (cjk / total > 0.3) { cachedPageLang = 'zh'; }
+    else { cachedPageLang = 'en'; }
+    return cachedPageLang;
+  }
+
+  function detectCharLang(text, offset) {
+    if (offset < 0 || offset >= text.length) return null;
+    var ch = text[offset];
+    if (/[a-zA-Z]/.test(ch)) return 'en';
+    if (isKanaChar(ch)) return 'ja';
+    if (isCJKChar(ch)) {
+      // Check nearby ±10 chars for kana to distinguish Japanese kanji from Chinese
+      var start = Math.max(0, offset - 10);
+      var end = Math.min(text.length, offset + 10);
+      for (var i = start; i < end; i++) {
+        if (isKanaChar(text[i])) return 'ja';
+      }
+      // Fall back to page language
+      var pageLang = detectPageLang();
+      if (pageLang === 'ja') return 'ja';
+      return 'zh';
+    }
+    return null; // punctuation, numbers, etc.
+  }
+
+  function resolveTargetLang(detectedLang) {
+    var nativeLang = getNativeLang();
+    var targetLangs = (cachedSettings && cachedSettings.targetLangs) || ['en'];
+
+    // Detected language is in target list and is not native → use it
+    if (detectedLang && detectedLang !== nativeLang && targetLangs.indexOf(detectedLang) !== -1) {
+      return detectedLang;
+    }
+
+    // Fallback: first target language that isn't native
+    for (var i = 0; i < targetLangs.length; i++) {
+      if (targetLangs[i] !== nativeLang) return targetLangs[i];
+    }
+
+    return targetLangs[0] || 'en';
   }
 
   // --- Script detection helpers ---
@@ -340,7 +417,6 @@
     event.preventDefault();
     event.stopPropagation();
 
-    var targetLang = getTargetLang();
     var nativeLang = getNativeLang();
 
     // Get the text position under the cursor
@@ -363,6 +439,18 @@
 
     var offset = range.startOffset;
     var text = textNode.textContent;
+
+    // Determine target language: manual override or auto-detect from character
+    var override = cachedSettings && cachedSettings.activeTargetLang;
+    var targetLang;
+    if (override && override !== 'auto') {
+      targetLang = override;
+    } else {
+      var charLang = detectCharLang(text, offset);
+      if (!charLang) return; // untranslatable character (punctuation, number, etc.)
+      targetLang = resolveTargetLang(charLang);
+    }
+
     var detection = getWordAtOffset(text, offset, targetLang);
 
     if (!detection) return;
@@ -748,8 +836,17 @@
   // --- Message listener for commands from popup/background ---
   chrome.runtime.onMessage.addListener(function(msg, sender, sendResponse) {
     if (msg.type === 'SCAN_PAGE') {
-      var targetLang = getTargetLang();
       var nativeLang = getNativeLang();
+
+      // Determine target language: manual override or auto-detect from page
+      var override = cachedSettings && cachedSettings.activeTargetLang;
+      var targetLang;
+      if (override && override !== 'auto') {
+        targetLang = override;
+      } else {
+        var pageLang = detectPageLang();
+        targetLang = resolveTargetLang(pageLang);
+      }
 
       if (isSpaceSeparated(targetLang)) {
         // Space-separated language scan (English, etc.)

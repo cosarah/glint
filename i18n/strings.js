@@ -4,6 +4,7 @@
 
 const GLINT_STRINGS = {
   zh: {
+    auto: '自动',
     // Popup header
     subtitle: '划词翻译 · 生词管理',
     // Popup stats
@@ -74,6 +75,7 @@ const GLINT_STRINGS = {
     langFilterLabel: '语言',
   },
   en: {
+    auto: 'Auto',
     // Popup header
     subtitle: 'Translate · Vocabulary',
     // Popup stats
