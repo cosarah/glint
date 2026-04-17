@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Glint</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <header class="popup-header">
+      <h1>Glint</h1>
+      <p class="subtitle">划词翻译 · 生词管理</p>
+    </header>
+
+    <section class="stats-section">
+      <div class="stat-item">
+        <span class="stat-number" id="totalWords">0</span>
+        <span class="stat-label">生词总数</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-number" id="todayWords">0</span>
+        <span class="stat-label">今日新增</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-number" id="masteredWords">0</span>
+        <span class="stat-label">已掌握</span>
+      </div>
+    </section>
+
+    <section class="actions-section">
+      <button id="scanBtn" class="btn btn-primary">
+        <span class="btn-icon">🔍</span>
+        扫描当前页面
+      </button>
+      <button id="vocabBtn" class="btn btn-secondary">
+        <span class="btn-icon">📖</span>
+        打开生词本
+      </button>
+    </section>
+
+    <section class="settings-section">
+      <h2>API 设置</h2>
+      <div class="form-group">
+        <label for="baseUrl">Base URL</label>
+        <input type="text" id="baseUrl" placeholder="https://api.deepseek.com" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label for="apiKey">API Key</label>
+        <div class="input-row">
+          <input type="password" id="apiKey" placeholder="sk-..." autocomplete="off">
+          <button id="toggleKey" class="btn-icon-only" title="显示/隐藏">👁</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="modelId">Model ID</label>
+        <input type="text" id="modelId" placeholder="deepseek-chat" autocomplete="off">
+      </div>
+      <div class="btn-row">
+        <button id="testBtn" class="btn btn-test">测试连接</button>
+      </div>
+      <div id="statusMsg" class="status-msg"></div>
+    </section>
+
+    <footer class="popup-footer">
+      <span>Alt + 右键点击单词即可翻译</span>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,370 @@
+/* Glint Vocabulary Page Styles */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif;
+  font-size: 14px;
+  color: #333;
+  background: #f5f6fa;
+  line-height: 1.6;
+}
+
+.container {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+header {
+  margin-bottom: 20px;
+}
+
+header h1 {
+  font-size: 24px;
+  font-weight: 700;
+  color: #2c3e50;
+}
+
+.header-stats {
+  font-size: 13px;
+  color: #999;
+  margin-top: 4px;
+}
+
+.header-stats .sep {
+  margin: 0 6px;
+}
+
+/* Toolbar */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+
+.search-box {
+  flex: 1;
+  min-width: 180px;
+}
+
+.search-box input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.search-box input:focus {
+  border-color: #3498db;
+}
+
+.filter-group {
+  display: flex;
+  gap: 4px;
+}
+
+.filter-btn {
+  padding: 6px 14px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: #fff;
+  color: #666;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.filter-btn:hover {
+  background: #f0f0f0;
+}
+
+.filter-btn.active {
+  background: #3498db;
+  color: #fff;
+  border-color: #3498db;
+}
+
+.export-group {
+  display: flex;
+  gap: 4px;
+}
+
+.export-btn {
+  padding: 6px 12px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: #fff;
+  color: #666;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.export-btn:hover {
+  background: #f0f0f0;
+}
+
+/* Word list */
+
+.word-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.word-card {
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  overflow: hidden;
+  transition: box-shadow 0.2s;
+}
+
+.word-card:hover {
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+}
+
+.word-card-header {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.word-card-header:hover {
+  background: #fafafa;
+}
+
+.word-main {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.word-text {
+  font-size: 17px;
+  font-weight: 600;
+  color: #2c3e50;
+}
+
+.word-translation {
+  font-size: 14px;
+  color: #e67700;
+}
+
+.word-phonetic {
+  font-size: 12px;
+  color: #999;
+}
+
+.word-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: #bbb;
+}
+
+.word-count {
+  background: #f0f0f0;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  color: #888;
+}
+
+.word-mastered-badge {
+  background: #d5f5e3;
+  color: #27ae60;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+}
+
+.expand-icon {
+  font-size: 12px;
+  color: #ccc;
+  transition: transform 0.2s;
+  margin-left: 8px;
+}
+
+.word-card.expanded .expand-icon {
+  transform: rotate(90deg);
+}
+
+/* Word detail (expanded) */
+
+.word-detail {
+  display: none;
+  padding: 0 16px 16px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.word-card.expanded .word-detail {
+  display: block;
+}
+
+.detail-section {
+  margin-top: 12px;
+}
+
+.detail-section h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: #666;
+  margin-bottom: 6px;
+}
+
+.definition-item {
+  margin-bottom: 8px;
+  padding-left: 12px;
+  border-left: 3px solid #eee;
+}
+
+.definition-pos {
+  font-size: 12px;
+  color: #999;
+  font-style: italic;
+}
+
+.definition-meaning {
+  font-size: 14px;
+  color: #333;
+}
+
+.definition-example {
+  font-size: 13px;
+  color: #666;
+  margin-top: 2px;
+}
+
+.definition-example-cn {
+  font-size: 12px;
+  color: #999;
+}
+
+.lookup-item {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  background: #f8f9fa;
+  border-radius: 6px;
+}
+
+.lookup-context {
+  font-size: 13px;
+  color: #555;
+  font-style: italic;
+}
+
+.lookup-explanation {
+  font-size: 12px;
+  color: #888;
+  margin-top: 2px;
+}
+
+.lookup-meta {
+  font-size: 11px;
+  color: #bbb;
+  margin-top: 4px;
+  display: flex;
+  gap: 10px;
+}
+
+.lookup-meta a {
+  color: #3498db;
+  text-decoration: none;
+}
+
+.lookup-meta a:hover {
+  text-decoration: underline;
+}
+
+/* Action buttons */
+
+.word-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.action-btn {
+  padding: 6px 14px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: #fff;
+  color: #666;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.action-btn:hover {
+  background: #f0f0f0;
+}
+
+.action-btn.master-btn {
+  border-color: #27ae60;
+  color: #27ae60;
+}
+
+.action-btn.master-btn:hover {
+  background: #27ae60;
+  color: #fff;
+}
+
+.action-btn.unmaster-btn {
+  border-color: #e67700;
+  color: #e67700;
+}
+
+.action-btn.unmaster-btn:hover {
+  background: #e67700;
+  color: #fff;
+}
+
+.action-btn.delete-btn {
+  border-color: #e74c3c;
+  color: #e74c3c;
+}
+
+.action-btn.delete-btn:hover {
+  background: #e74c3c;
+  color: #fff;
+}
+
+/* Empty state */
+
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: #999;
+}
+
+.empty-state p {
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+
+.empty-state .hint {
+  font-size: 13px;
+  color: #bbb;
+}

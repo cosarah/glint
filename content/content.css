@@ -1,0 +1,46 @@
+/* Glint Annotation Styles */
+
+.glint-annotation {
+  ruby-position: over;
+  display: ruby;
+  position: relative;
+  cursor: default;
+}
+
+.glint-rt {
+  font-size: 0.65em;
+  color: #e67700;
+  opacity: 0.85;
+  font-weight: normal;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  line-height: 1.2;
+  letter-spacing: 0;
+  font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+}
+
+.glint-rt:hover {
+  opacity: 1;
+  color: #d35400;
+}
+
+/* Scan results use a different color */
+.glint-rt-scan {
+  color: #2980b9;
+}
+
+.glint-rt-scan:hover {
+  color: #1a5276;
+}
+
+/* Loading animation */
+.glint-loading .glint-rt {
+  color: #999;
+  animation: glint-pulse 1s ease-in-out infinite;
+}
+
+@keyframes glint-pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}

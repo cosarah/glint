@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Glint 生词本</title>
+  <link rel="stylesheet" href="vocabulary.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Glint 生词本</h1>
+      <div class="header-stats">
+        <span id="statsTotal">0 个单词</span>
+        <span class="sep">·</span>
+        <span id="statsMastered">0 个已掌握</span>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="搜索单词...">
+      </div>
+      <div class="filter-group">
+        <button class="filter-btn active" data-filter="all">全部</button>
+        <button class="filter-btn" data-filter="unmastered">未掌握</button>
+        <button class="filter-btn" data-filter="mastered">已掌握</button>
+      </div>
+      <div class="export-group">
+        <button id="exportJson" class="export-btn">导出 JSON</button>
+        <button id="exportCsv" class="export-btn">导出 CSV</button>
+      </div>
+    </div>
+
+    <div id="wordList" class="word-list">
+      <!-- Words rendered by JS -->
+    </div>
+
+    <div id="emptyState" class="empty-state" style="display:none;">
+      <p>还没有生词记录</p>
+      <p class="hint">在英文网页上用鼠标中键点击单词开始收集生词</p>
+    </div>
+  </div>
+
+  <script src="vocabulary.js"></script>
+</body>
+</html>
