@@ -2,39 +2,10 @@
 
 'use strict';
 
-var $ = function(sel) { return document.querySelector(sel); };
-var $$ = function(sel) { return document.querySelectorAll(sel); };
-
 var vocabulary = {};
 var currentFilter = 'all';
 var searchQuery = '';
 var langFilter = '';  // '' = all languages
-var uiLang = 'zh';
-
-var LANG_NAMES = {
-  en: 'English',
-  ja: '日本語',
-  zh: '中文'
-};
-
-function t(key) {
-  var args = Array.prototype.slice.call(arguments, 1);
-  args.unshift(key);
-  args.unshift(uiLang);
-  return glintT.apply(null, args);
-}
-
-// --- Apply i18n to all data-i18n elements ---
-function applyI18n() {
-  $$('[data-i18n]').forEach(function(el) {
-    var key = el.getAttribute('data-i18n');
-    el.textContent = t(key);
-  });
-  $$('[data-i18n-placeholder]').forEach(function(el) {
-    var key = el.getAttribute('data-i18n-placeholder');
-    el.placeholder = t(key);
-  });
-}
 
 // --- Load settings to get UI language ---
 function loadSettingsAndInit() {

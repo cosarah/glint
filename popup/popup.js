@@ -2,37 +2,6 @@
 
 'use strict';
 
-var $ = function(sel) { return document.querySelector(sel); };
-var $$ = function(sel) { return document.querySelectorAll(sel); };
-
-var uiLang = 'zh';
-
-function t(key) {
-  var args = Array.prototype.slice.call(arguments, 1);
-  args.unshift(key);
-  args.unshift(uiLang);
-  return glintT.apply(null, args);
-}
-
-// --- Language name display (always in own script) ---
-var LANG_NAMES = {
-  en: 'English',
-  ja: '日本語',
-  zh: '中文'
-};
-
-// --- Apply i18n to all data-i18n elements ---
-function applyI18n() {
-  $$('[data-i18n]').forEach(function(el) {
-    var key = el.getAttribute('data-i18n');
-    el.textContent = t(key);
-  });
-  $$('[data-i18n-title]').forEach(function(el) {
-    var key = el.getAttribute('data-i18n-title');
-    el.title = t(key);
-  });
-}
-
 // --- Load stats ---
 function loadStats() {
   chrome.runtime.sendMessage({ type: 'GET_STATS' }, function(response) {

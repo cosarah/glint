@@ -11,7 +11,13 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["i18n/strings.js", "content/content.js"],
+      "js": [
+        "i18n/strings.js",
+        "content/detection.js",
+        "content/annotation.js",
+        "content/scanner.js",
+        "content/content.js"
+      ],
       "css": ["content/content.css"],
       "run_at": "document_idle"
     }
