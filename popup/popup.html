@@ -13,6 +13,8 @@
       <p class="subtitle" data-i18n="subtitle"></p>
     </header>
 
+    <p class="usage-hint" data-i18n="footerHint"></p>
+
     <section class="stats-section">
       <div class="stat-item">
         <span class="stat-number" id="totalWords">0</span>
@@ -33,10 +35,17 @@
         <span class="btn-icon">🔍</span>
         <span data-i18n="scanPage"></span>
       </button>
-      <button id="vocabBtn" class="btn btn-secondary">
-        <span class="btn-icon">📖</span>
-        <span data-i18n="openVocab"></span>
-      </button>
+    </section>
+
+    <section class="vocab-section">
+      <div class="vocab-section-header">
+        <h2 data-i18n="recentWords"></h2>
+        <a href="#" id="vocabLink" data-i18n="openVocab"></a>
+      </div>
+      <div id="recentWordList" class="recent-word-list"></div>
+      <div id="recentEmpty" class="recent-empty" style="display:none;">
+        <span data-i18n="popupEmpty"></span>
+      </div>
     </section>
 
     <section class="lang-settings-section">
@@ -91,10 +100,6 @@
       </div>
       <div id="statusMsg" class="status-msg"></div>
     </section>
-
-    <footer class="popup-footer">
-      <span data-i18n="footerHint"></span>
-    </footer>
   </div>
 
   <script src="../i18n/strings.js"></script>

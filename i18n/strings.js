@@ -73,6 +73,10 @@ const GLINT_STRINGS = {
     // Language filter
     langFilterAll: '所有语言',
     langFilterLabel: '语言',
+    // Popup recent words
+    recentWords: '最近生词',
+    popupEmpty: '还没有生词，Alt+右键点击单词开始收集',
+    confirmDeletePopup: (word) => `确认删除 "${word}" 吗？`,
   },
   en: {
     auto: 'Auto',
@@ -144,6 +148,10 @@ const GLINT_STRINGS = {
     // Language filter
     langFilterAll: 'All Languages',
     langFilterLabel: 'Language',
+    // Popup recent words
+    recentWords: 'Recent Words',
+    popupEmpty: 'No words yet. Alt+right-click to start collecting',
+    confirmDeletePopup: (word) => `Delete "${word}"?`,
   }
 };
 

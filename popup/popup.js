@@ -2,6 +2,71 @@
 
 'use strict';
 
+// --- Load recent words ---
+function loadRecentWords() {
+  chrome.runtime.sendMessage({ type: 'GET_VOCABULARY' }, function(response) {
+    var listEl = $('#recentWordList');
+    var emptyEl = $('#recentEmpty');
+    listEl.innerHTML = '';
+
+    if (!response || !response.success || !response.data) {
+      emptyEl.style.display = '';
+      return;
+    }
+
+    // Convert to array, sort by most recent lookup timestamp descending
+    var words = Object.keys(response.data).map(function(key) {
+      return response.data[key];
+    });
+
+    words.sort(function(a, b) {
+      var aTime = 0, bTime = 0;
+      if (a.lookups && a.lookups.length) aTime = a.lookups[a.lookups.length - 1].timestamp || 0;
+      if (b.lookups && b.lookups.length) bTime = b.lookups[b.lookups.length - 1].timestamp || 0;
+      return bTime - aTime;
+    });
+
+    var recent = words.slice(0, 20);
+
+    if (recent.length === 0) {
+      emptyEl.style.display = '';
+      return;
+    }
+
+    emptyEl.style.display = 'none';
+
+    recent.forEach(function(entry) {
+      var translation = '';
+      if (entry.lookups && entry.lookups.length) {
+        translation = entry.lookups[entry.lookups.length - 1].translation || '';
+      }
+
+      var div = document.createElement('div');
+      div.className = 'recent-word-item' + (entry.mastered ? ' mastered' : '');
+      div.setAttribute('data-word', entry.word);
+
+      div.innerHTML =
+        '<span class="recent-word-text">' + escapeHtml(entry.word) + '</span>' +
+        '<span class="recent-word-sep">&mdash;</span>' +
+        '<span class="recent-word-translation">' + escapeHtml(translation) + '</span>' +
+        '<span class="recent-word-actions">' +
+          '<button class="btn-master" title="' + (entry.mastered ? t('unmaster') : t('markMastered')) + '">' +
+            (entry.mastered ? '↩' : '✓') +
+          '</button>' +
+          '<button class="btn-delete" title="' + t('deleteWord') + '">✕</button>' +
+        '</span>';
+
+      listEl.appendChild(div);
+    });
+  });
+}
+
+function escapeHtml(str) {
+  var div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
 // --- Load stats ---
 function loadStats() {
   chrome.runtime.sendMessage({ type: 'GET_STATS' }, function(response) {
@@ -263,8 +328,40 @@ $('#scanBtn').addEventListener('click', async function() {
 });
 
 // --- Open vocabulary page ---
-$('#vocabBtn').addEventListener('click', function() {
+$('#vocabLink').addEventListener('click', function(e) {
+  e.preventDefault();
   chrome.tabs.create({ url: chrome.runtime.getURL('vocabulary/vocabulary.html') });
+});
+
+// --- Recent word list actions (event delegation) ---
+$('#recentWordList').addEventListener('click', function(e) {
+  var btn = e.target.closest('button');
+  if (!btn) return;
+  var item = btn.closest('.recent-word-item');
+  if (!item) return;
+  var word = item.getAttribute('data-word');
+
+  if (btn.classList.contains('btn-master')) {
+    var isMastered = item.classList.contains('mastered');
+    chrome.runtime.sendMessage({
+      type: 'UPDATE_WORD',
+      word: word,
+      updates: { mastered: !isMastered }
+    }, function() {
+      loadRecentWords();
+      loadStats();
+    });
+  } else if (btn.classList.contains('btn-delete')) {
+    if (confirm(t('confirmDeletePopup', word))) {
+      chrome.runtime.sendMessage({
+        type: 'DELETE_WORD',
+        word: word
+      }, function() {
+        loadRecentWords();
+        loadStats();
+      });
+    }
+  }
 });
 
 // --- Init ---
@@ -273,4 +370,5 @@ document.addEventListener('DOMContentLoaded', function() {
   applyI18n();
   loadStats();
   loadSettings();
+  loadRecentWords();
 });
