@@ -17,7 +17,7 @@
   user-select: none;
   line-height: 1.2;
   letter-spacing: 0;
-  font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Hiragino Kaku Gothic Pro", "Meiryo", "Yu Gothic", sans-serif;
 }
 
 .glint-rt:hover {

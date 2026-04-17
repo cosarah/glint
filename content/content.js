@@ -7,7 +7,91 @@
   if (window.__glint_loaded) return;
   window.__glint_loaded = true;
 
-  // --- Common 3000 high-frequency words (subset for local filtering) ---
+  // --- Cached settings ---
+  let cachedSettings = null;
+
+  function loadCachedSettings(cb) {
+    chrome.runtime.sendMessage({ type: 'GET_SETTINGS' }, function(response) {
+      if (response && response.success) {
+        cachedSettings = response.data;
+      }
+      if (cb) cb(cachedSettings);
+    });
+  }
+
+  // Load on init
+  loadCachedSettings();
+
+  // Keep in sync
+  chrome.storage.onChanged.addListener(function(changes) {
+    if (changes.glint_settings) {
+      loadCachedSettings();
+    }
+  });
+
+  function getTargetLang() {
+    return (cachedSettings && cachedSettings.activeTargetLang) || 'en';
+  }
+
+  function getNativeLang() {
+    return (cachedSettings && cachedSettings.nativeLang) || 'zh';
+  }
+
+  // --- Script detection helpers ---
+
+  function isSpaceSeparated(targetLang) {
+    // Languages that use spaces between words
+    return targetLang === 'en' || targetLang === 'fr' || targetLang === 'de' ||
+           targetLang === 'es' || targetLang === 'it' || targetLang === 'pt' ||
+           targetLang === 'ru';
+  }
+
+  function isCJKChar(ch) {
+    var code = ch.charCodeAt(0);
+    // CJK Unified Ideographs
+    if (code >= 0x4E00 && code <= 0x9FFF) return true;
+    // CJK Extension A
+    if (code >= 0x3400 && code <= 0x4DBF) return true;
+    // CJK Extension B (surrogate pairs, check codePointAt)
+    var cp = ch.codePointAt(0);
+    if (cp >= 0x20000 && cp <= 0x2A6DF) return true;
+    // CJK Compatibility Ideographs
+    if (code >= 0xF900 && code <= 0xFAFF) return true;
+    return false;
+  }
+
+  function isJapaneseChar(ch) {
+    var code = ch.charCodeAt(0);
+    // Hiragana
+    if (code >= 0x3040 && code <= 0x309F) return true;
+    // Katakana
+    if (code >= 0x30A0 && code <= 0x30FF) return true;
+    // Katakana Phonetic Extensions
+    if (code >= 0x31F0 && code <= 0x31FF) return true;
+    // Also includes CJK (kanji)
+    return isCJKChar(ch);
+  }
+
+  function containsTargetScript(text, targetLang) {
+    if (targetLang === 'en') {
+      return /[a-zA-Z]{2,}/.test(text);
+    }
+    if (targetLang === 'ja') {
+      for (var i = 0; i < text.length; i++) {
+        if (isJapaneseChar(text[i])) return true;
+      }
+      return false;
+    }
+    if (targetLang === 'zh') {
+      for (var j = 0; j < text.length; j++) {
+        if (isCJKChar(text[j])) return true;
+      }
+      return false;
+    }
+    return false;
+  }
+
+  // --- Common 3000 high-frequency words (subset for local filtering, English only) ---
   const COMMON_WORDS = new Set([
     'the','be','to','of','and','a','in','that','have','i','it','for','not','on','with',
     'he','as','you','do','at','this','but','his','by','from','they','we','her','she','or',
@@ -88,26 +172,50 @@
   ]);
 
   /**
-   * Check if a string looks like an English word
+   * Check if a string looks like a target language word (space-separated languages)
    */
-  function isEnglishWord(str) {
-    return /^[a-zA-Z'-]{2,}$/.test(str) && /[a-zA-Z]{2,}/.test(str);
+  function isTargetWord(str, targetLang) {
+    if (targetLang === 'en') {
+      return /^[a-zA-Z'-]{2,}$/.test(str) && /[a-zA-Z]{2,}/.test(str);
+    }
+    // For CJK languages, local word detection isn't applicable
+    return false;
   }
 
   /**
-   * Extract the word at a given offset within a text string
+   * Extract the word or segment at a given offset within a text string.
+   * For space-separated languages: returns { type: 'word', word, start, end }
+   * For CJK languages: returns { type: 'segment', segment, offsetInSegment, nodeStart, nodeEnd }
    */
-  function getWordAtOffset(text, offset) {
-    const regex = /[a-zA-Z'-]+/g;
-    let match;
-    while ((match = regex.exec(text)) !== null) {
-      const start = match.index;
-      const end = start + match[0].length;
-      if (offset >= start && offset <= end) {
-        return { word: match[0], start, end };
+  function getWordAtOffset(text, offset, targetLang) {
+    if (isSpaceSeparated(targetLang)) {
+      // Existing English-like word extraction
+      var regex = /[a-zA-Z'-]+/g;
+      var match;
+      while ((match = regex.exec(text)) !== null) {
+        var start = match.index;
+        var end = start + match[0].length;
+        if (offset >= start && offset <= end) {
+          return { type: 'word', word: match[0], start: start, end: end };
+        }
       }
+      return null;
     }
-    return null;
+
+    // CJK: extract a segment around the click position (~15 chars each side)
+    var segRadius = 15;
+    var segStart = Math.max(0, offset - segRadius);
+    var segEnd = Math.min(text.length, offset + segRadius);
+    var segment = text.substring(segStart, segEnd).trim();
+    if (segment.length === 0) return null;
+
+    return {
+      type: 'segment',
+      segment: segment,
+      offsetInSegment: offset - segStart,
+      nodeStart: segStart,
+      nodeEnd: segEnd
+    };
   }
 
   /**
@@ -115,8 +223,8 @@
    */
   function extractSentence(text, wordStart, wordEnd) {
     // Find sentence boundaries
-    let sentStart = wordStart;
-    let sentEnd = wordEnd;
+    var sentStart = wordStart;
+    var sentEnd = wordEnd;
 
     // Search backward for sentence start
     while (sentStart > 0 && !/[.!?]\s/.test(text.substring(sentStart - 2, sentStart))) {
@@ -135,8 +243,9 @@
   /**
    * Create a ruby annotation element for a word
    */
-  function createAnnotation(word, translation, type = 'manual') {
-    const ruby = document.createElement('ruby');
+  function createAnnotation(word, translation, type) {
+    if (type === undefined) type = 'manual';
+    var ruby = document.createElement('ruby');
     ruby.className = 'glint-annotation';
     ruby.dataset.glintWord = word.toLowerCase();
     if (type === 'scan') {
@@ -145,7 +254,7 @@
 
     ruby.textContent = word;
 
-    const rt = document.createElement('rt');
+    var rt = document.createElement('rt');
     rt.className = 'glint-rt';
     if (type === 'scan') {
       rt.classList.add('glint-rt-scan');
@@ -153,10 +262,10 @@
     rt.textContent = translation;
 
     // Click on rt to remove annotation
-    rt.addEventListener('click', (e) => {
+    rt.addEventListener('click', function(e) {
       e.preventDefault();
       e.stopPropagation();
-      const textNode = document.createTextNode(word);
+      var textNode = document.createTextNode(word);
       ruby.parentNode.replaceChild(textNode, ruby);
       // Merge adjacent text nodes
       textNode.parentNode.normalize();
@@ -169,18 +278,19 @@
   /**
    * Annotate a specific word in a text node
    */
-  function annotateTextNode(textNode, wordStart, wordEnd, translation, type = 'manual') {
-    const text = textNode.textContent;
-    const word = text.substring(wordStart, wordEnd);
+  function annotateTextNode(textNode, wordStart, wordEnd, translation, type) {
+    if (type === undefined) type = 'manual';
+    var text = textNode.textContent;
+    var word = text.substring(wordStart, wordEnd);
 
     // Split the text node to isolate the word
-    const beforeText = text.substring(0, wordStart);
-    const afterText = text.substring(wordEnd);
+    var beforeText = text.substring(0, wordStart);
+    var afterText = text.substring(wordEnd);
 
-    const ruby = createAnnotation(word, translation, type);
+    var ruby = createAnnotation(word, translation, type);
 
-    const parent = textNode.parentNode;
-    const frag = document.createDocumentFragment();
+    var parent = textNode.parentNode;
+    var frag = document.createDocumentFragment();
 
     if (beforeText) {
       frag.appendChild(document.createTextNode(beforeText));
@@ -204,8 +314,9 @@
   /**
    * Update a loading annotation with the actual translation
    */
-  function updateAnnotation(rubyElement, translation, type = 'manual') {
-    const rt = rubyElement.querySelector('.glint-rt');
+  function updateAnnotation(rubyElement, translation, type) {
+    if (type === undefined) type = 'manual';
+    var rt = rubyElement.querySelector('.glint-rt');
     if (rt) {
       rt.textContent = translation;
       rt.classList.remove('glint-rt-loading');
@@ -218,8 +329,7 @@
   }
 
   // --- Alt + right-click word detection ---
-  // Use contextmenu event: fires on right-click, check altKey to activate
-  document.addEventListener('contextmenu', (event) => {
+  document.addEventListener('contextmenu', function(event) {
     // Only handle Alt + right-click
     if (!event.altKey) return;
 
@@ -230,12 +340,15 @@
     event.preventDefault();
     event.stopPropagation();
 
+    var targetLang = getTargetLang();
+    var nativeLang = getNativeLang();
+
     // Get the text position under the cursor
-    let range;
+    var range;
     if (document.caretRangeFromPoint) {
       range = document.caretRangeFromPoint(event.clientX, event.clientY);
     } else if (document.caretPositionFromPoint) {
-      const pos = document.caretPositionFromPoint(event.clientX, event.clientY);
+      var pos = document.caretPositionFromPoint(event.clientX, event.clientY);
       if (pos) {
         range = document.createRange();
         range.setStart(pos.offsetNode, pos.offset);
@@ -245,100 +358,163 @@
 
     if (!range) return;
 
-    const textNode = range.startContainer;
+    var textNode = range.startContainer;
     if (textNode.nodeType !== Node.TEXT_NODE) return;
 
-    const offset = range.startOffset;
-    const text = textNode.textContent;
-    const wordInfo = getWordAtOffset(text, offset);
+    var offset = range.startOffset;
+    var text = textNode.textContent;
+    var detection = getWordAtOffset(text, offset, targetLang);
 
-    if (!wordInfo) return;
-    if (!isEnglishWord(wordInfo.word)) return;
+    if (!detection) return;
 
-    const word = wordInfo.word;
-    const parentText = textNode.parentNode ? textNode.parentNode.textContent : text;
-    const context = extractSentence(parentText,
-      parentText.indexOf(word),
-      parentText.indexOf(word) + word.length
-    );
+    if (detection.type === 'word') {
+      // Space-separated language: direct word translation
+      if (!isTargetWord(detection.word, targetLang)) return;
 
-    // Check if word is already annotated nearby
-    const existing = document.querySelector(
-      `.glint-annotation[data-glint-word="${word.toLowerCase()}"]`
-    );
-    if (existing) {
-      // Toggle: remove existing annotation
-      const txt = document.createTextNode(existing.textContent.replace(
-        existing.querySelector('.glint-rt')?.textContent || '', ''
-      ));
-      existing.parentNode.replaceChild(txt, existing);
-      txt.parentNode.normalize();
-      return;
-    }
+      var word = detection.word;
+      var parentText = textNode.parentNode ? textNode.parentNode.textContent : text;
+      var context = extractSentence(parentText,
+        parentText.indexOf(word),
+        parentText.indexOf(word) + word.length
+      );
 
-    // Show loading indicator
-    const loadingRuby = showLoading(textNode, wordInfo.start, wordInfo.end);
-    loadingRuby.classList.add('glint-loading');
-
-    // Send translation request to background
-    chrome.runtime.sendMessage({
-      type: 'TRANSLATE_WORD',
-      word: word,
-      context: context,
-      url: window.location.href
-    }, (response) => {
-      if (chrome.runtime.lastError) {
-        updateAnnotation(loadingRuby, '翻译失败');
-        console.error('Glint:', chrome.runtime.lastError.message);
+      // Check if word is already annotated
+      var existing = document.querySelector(
+        '.glint-annotation[data-glint-word="' + word.toLowerCase() + '"]'
+      );
+      if (existing) {
+        // Toggle: remove existing annotation
+        var txt = document.createTextNode(existing.textContent.replace(
+          existing.querySelector('.glint-rt') ? existing.querySelector('.glint-rt').textContent : '', ''
+        ));
+        existing.parentNode.replaceChild(txt, existing);
+        txt.parentNode.normalize();
         return;
       }
-      if (response && response.success) {
-        updateAnnotation(loadingRuby, response.data.translation, 'manual');
-      } else {
-        const errMsg = response?.error || '翻译失败';
-        updateAnnotation(loadingRuby, errMsg);
-      }
-    });
+
+      // Show loading indicator
+      var loadingRuby = showLoading(textNode, detection.start, detection.end);
+      loadingRuby.classList.add('glint-loading');
+
+      // Send translation request to background
+      chrome.runtime.sendMessage({
+        type: 'TRANSLATE_WORD',
+        word: word,
+        context: context,
+        url: window.location.href,
+        nativeLang: nativeLang,
+        targetLang: targetLang
+      }, function(response) {
+        if (chrome.runtime.lastError) {
+          updateAnnotation(loadingRuby, glintT(nativeLang, 'translateFail'));
+          console.error('Glint:', chrome.runtime.lastError.message);
+          return;
+        }
+        if (response && response.success) {
+          updateAnnotation(loadingRuby, response.data.translation, 'manual');
+        } else {
+          var errMsg = (response && response.error) || glintT(nativeLang, 'translateFail');
+          updateAnnotation(loadingRuby, errMsg);
+        }
+      });
+
+    } else if (detection.type === 'segment') {
+      // CJK language: LLM-based word identification
+      var segment = detection.segment;
+      var offsetInSegment = detection.offsetInSegment;
+
+      // Show loading on ~3 characters around the click
+      var loadStart = Math.max(0, offset - 1);
+      var loadEnd = Math.min(text.length, offset + 2);
+      // Ensure we grab at least 1 character
+      if (loadStart === loadEnd) loadEnd = Math.min(text.length, loadStart + 1);
+
+      var loadingRubyCJK = showLoading(textNode, loadStart, loadEnd);
+      loadingRubyCJK.classList.add('glint-loading');
+
+      chrome.runtime.sendMessage({
+        type: 'IDENTIFY_AND_TRANSLATE',
+        segment: segment,
+        offset: offsetInSegment,
+        url: window.location.href,
+        nativeLang: nativeLang,
+        targetLang: targetLang
+      }, function(response) {
+        if (chrome.runtime.lastError) {
+          updateAnnotation(loadingRubyCJK, glintT(nativeLang, 'translateFail'));
+          console.error('Glint:', chrome.runtime.lastError.message);
+          return;
+        }
+        if (response && response.success) {
+          var data = response.data;
+          // The LLM returned the identified word and offsets
+          // Update the loading annotation with actual translation
+          // Replace the loading ruby text with the actual word
+          var rb = loadingRubyCJK.firstChild;
+          if (rb && rb.nodeType === Node.TEXT_NODE) {
+            rb.textContent = data.word;
+          } else {
+            // If firstChild is not text, set textContent directly (preserving rt)
+            var rtEl = loadingRubyCJK.querySelector('.glint-rt');
+            if (rtEl) {
+              loadingRubyCJK.textContent = data.word;
+              loadingRubyCJK.appendChild(rtEl);
+            }
+          }
+          loadingRubyCJK.dataset.glintWord = data.word.toLowerCase();
+          updateAnnotation(loadingRubyCJK, data.translation, 'manual');
+        } else {
+          var errMsg = (response && response.error) || glintT(nativeLang, 'translateFail');
+          updateAnnotation(loadingRubyCJK, errMsg);
+        }
+      });
+    }
   }, true); // Use capture phase
 
   // --- Page scanning functionality ---
 
   /**
-   * Extract all unique English words from visible page text
+   * Standard text node filter for tree walkers
+   */
+  function createTextNodeFilter() {
+    return {
+      acceptNode: function(node) {
+        var parent = node.parentNode;
+        if (!parent) return NodeFilter.FILTER_REJECT;
+        var tag = parent.tagName ? parent.tagName.toLowerCase() : '';
+        if (tag === 'script' || tag === 'style' || tag === 'noscript' || tag === 'rt') {
+          return NodeFilter.FILTER_REJECT;
+        }
+        if (parent.closest('.glint-annotation')) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        var style = window.getComputedStyle(parent);
+        if (style.display === 'none' || style.visibility === 'hidden') {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    };
+  }
+
+  /**
+   * Extract all unique English words from visible page text (for space-separated target langs)
    */
   function extractPageWords() {
-    const walker = document.createTreeWalker(
+    var walker = document.createTreeWalker(
       document.body,
       NodeFilter.SHOW_TEXT,
-      {
-        acceptNode(node) {
-          // Skip script, style, and our own annotations
-          const parent = node.parentNode;
-          if (!parent) return NodeFilter.FILTER_REJECT;
-          const tag = parent.tagName?.toLowerCase();
-          if (tag === 'script' || tag === 'style' || tag === 'noscript' || tag === 'rt') {
-            return NodeFilter.FILTER_REJECT;
-          }
-          if (parent.closest('.glint-annotation')) {
-            return NodeFilter.FILTER_REJECT;
-          }
-          // Skip hidden elements
-          const style = window.getComputedStyle(parent);
-          if (style.display === 'none' || style.visibility === 'hidden') {
-            return NodeFilter.FILTER_REJECT;
-          }
-          return NodeFilter.FILTER_ACCEPT;
-        }
-      }
+      createTextNodeFilter()
     );
 
-    const words = new Set();
-    let node;
+    var words = new Set();
+    var node;
     while ((node = walker.nextNode())) {
-      const matches = node.textContent.match(/[a-zA-Z'-]+/g);
+      var matches = node.textContent.match(/[a-zA-Z'-]+/g);
       if (matches) {
-        for (const w of matches) {
-          if (isEnglishWord(w) && w.length > 1) {
+        for (var i = 0; i < matches.length; i++) {
+          var w = matches[i];
+          if (isTargetWord(w, 'en') && w.length > 1) {
             words.add(w.toLowerCase());
           }
         }
@@ -348,33 +524,66 @@
   }
 
   /**
-   * Get a brief summary of the page topic
+   * Extract text chunks from page for CJK target languages (~300 chars per chunk)
    */
-  function getPageTopic() {
-    const title = document.title || '';
-    const metaDesc = document.querySelector('meta[name="description"]')?.content || '';
-    const h1 = document.querySelector('h1')?.textContent || '';
-    return `${title}. ${h1}. ${metaDesc}`.substring(0, 200);
+  function extractPageChunks(targetLang) {
+    var walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+      createTextNodeFilter()
+    );
+
+    var chunks = [];
+    var currentChunk = '';
+    var CHUNK_SIZE = 300;
+    var node;
+
+    while ((node = walker.nextNode())) {
+      var text = node.textContent.trim();
+      if (!text || !containsTargetScript(text, targetLang)) continue;
+
+      if (currentChunk.length + text.length > CHUNK_SIZE && currentChunk.length > 0) {
+        chunks.push(currentChunk);
+        currentChunk = '';
+      }
+      currentChunk += (currentChunk ? ' ' : '') + text;
+    }
+    if (currentChunk.length > 0) {
+      chunks.push(currentChunk);
+    }
+
+    return chunks;
   }
 
   /**
-   * Annotate words found by scanning throughout the page DOM
+   * Get a brief summary of the page topic
    */
-  function annotateScanResults(wordsToAnnotate) {
+  function getPageTopic() {
+    var title = document.title || '';
+    var metaDesc = (document.querySelector('meta[name="description"]') || {}).content || '';
+    var h1 = (document.querySelector('h1') || {}).textContent || '';
+    return (title + '. ' + h1 + '. ' + metaDesc).substring(0, 200);
+  }
+
+  /**
+   * Annotate words found by scanning — for space-separated languages (word regex matching)
+   */
+  function annotateScanResultsWords(wordsToAnnotate) {
     // Build a map: word -> translation
-    const wordMap = new Map();
-    for (const item of wordsToAnnotate) {
+    var wordMap = new Map();
+    for (var i = 0; i < wordsToAnnotate.length; i++) {
+      var item = wordsToAnnotate[i];
       wordMap.set(item.word.toLowerCase(), item.translation);
     }
 
-    const walker = document.createTreeWalker(
+    var walker = document.createTreeWalker(
       document.body,
       NodeFilter.SHOW_TEXT,
       {
-        acceptNode(node) {
-          const parent = node.parentNode;
+        acceptNode: function(node) {
+          var parent = node.parentNode;
           if (!parent) return NodeFilter.FILTER_REJECT;
-          const tag = parent.tagName?.toLowerCase();
+          var tag = parent.tagName ? parent.tagName.toLowerCase() : '';
           if (tag === 'script' || tag === 'style' || tag === 'noscript' || tag === 'rt' || tag === 'ruby') {
             return NodeFilter.FILTER_REJECT;
           }
@@ -386,24 +595,25 @@
       }
     );
 
-    // Collect text nodes first to avoid modifying DOM during traversal
-    const textNodes = [];
-    let node;
+    // Collect text nodes first
+    var textNodes = [];
+    var node;
     while ((node = walker.nextNode())) {
       textNodes.push(node);
     }
 
-    // Track which words we've already annotated (only annotate first occurrence)
-    const annotated = new Set();
+    // Track which words we've already annotated
+    var annotated = new Set();
 
-    for (const textNode of textNodes) {
-      const text = textNode.textContent;
-      const regex = /[a-zA-Z'-]+/g;
-      let match;
-      const replacements = [];
+    for (var ti = 0; ti < textNodes.length; ti++) {
+      var textNode = textNodes[ti];
+      var text = textNode.textContent;
+      var regex = /[a-zA-Z'-]+/g;
+      var match;
+      var replacements = [];
 
       while ((match = regex.exec(text)) !== null) {
-        const lower = match[0].toLowerCase();
+        var lower = match[0].toLowerCase();
         if (wordMap.has(lower) && !annotated.has(lower)) {
           replacements.push({
             start: match.index,
@@ -415,12 +625,108 @@
         }
       }
 
-      // Apply replacements in reverse order to preserve offsets
       if (replacements.length > 0) {
-        const frag = document.createDocumentFragment();
-        let lastIndex = 0;
+        var frag = document.createDocumentFragment();
+        var lastIndex = 0;
 
-        for (const rep of replacements) {
+        for (var ri = 0; ri < replacements.length; ri++) {
+          var rep = replacements[ri];
+          if (rep.start > lastIndex) {
+            frag.appendChild(document.createTextNode(text.substring(lastIndex, rep.start)));
+          }
+          frag.appendChild(createAnnotation(rep.word, rep.translation, 'scan'));
+          lastIndex = rep.end;
+        }
+
+        if (lastIndex < text.length) {
+          frag.appendChild(document.createTextNode(text.substring(lastIndex)));
+        }
+
+        textNode.parentNode.replaceChild(frag, textNode);
+      }
+    }
+
+    return annotated.size;
+  }
+
+  /**
+   * Annotate words found by scanning — for CJK languages (substring matching)
+   */
+  function annotateScanResultsCJK(wordsToAnnotate) {
+    var wordMap = new Map();
+    for (var i = 0; i < wordsToAnnotate.length; i++) {
+      var item = wordsToAnnotate[i];
+      var key = item.word.toLowerCase();
+      if (!wordMap.has(key)) {
+        wordMap.set(key, item.translation);
+      }
+    }
+
+    var walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+      {
+        acceptNode: function(node) {
+          var parent = node.parentNode;
+          if (!parent) return NodeFilter.FILTER_REJECT;
+          var tag = parent.tagName ? parent.tagName.toLowerCase() : '';
+          if (tag === 'script' || tag === 'style' || tag === 'noscript' || tag === 'rt' || tag === 'ruby') {
+            return NodeFilter.FILTER_REJECT;
+          }
+          if (parent.closest('.glint-annotation')) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      }
+    );
+
+    var textNodes = [];
+    var node;
+    while ((node = walker.nextNode())) {
+      textNodes.push(node);
+    }
+
+    var annotated = new Set();
+
+    for (var ti = 0; ti < textNodes.length; ti++) {
+      var textNode = textNodes[ti];
+      var text = textNode.textContent;
+      var replacements = [];
+
+      // For each word in the map, find first occurrence in this text node
+      wordMap.forEach(function(translation, wordLower) {
+        if (annotated.has(wordLower)) return;
+        var idx = text.toLowerCase().indexOf(wordLower);
+        if (idx !== -1) {
+          var originalWord = text.substring(idx, idx + wordLower.length);
+          replacements.push({
+            start: idx,
+            end: idx + originalWord.length,
+            word: originalWord,
+            translation: translation
+          });
+          annotated.add(wordLower);
+        }
+      });
+
+      if (replacements.length > 0) {
+        // Sort by position
+        replacements.sort(function(a, b) { return a.start - b.start; });
+
+        // Remove overlapping replacements
+        var filtered = [replacements[0]];
+        for (var ri = 1; ri < replacements.length; ri++) {
+          if (replacements[ri].start >= filtered[filtered.length - 1].end) {
+            filtered.push(replacements[ri]);
+          }
+        }
+
+        var frag = document.createDocumentFragment();
+        var lastIndex = 0;
+
+        for (var fi = 0; fi < filtered.length; fi++) {
+          var rep = filtered[fi];
           if (rep.start > lastIndex) {
             frag.appendChild(document.createTextNode(text.substring(lastIndex, rep.start)));
           }
@@ -440,58 +746,103 @@
   }
 
   // --- Message listener for commands from popup/background ---
-  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  chrome.runtime.onMessage.addListener(function(msg, sender, sendResponse) {
     if (msg.type === 'SCAN_PAGE') {
-      const allWords = extractPageWords();
+      var targetLang = getTargetLang();
+      var nativeLang = getNativeLang();
 
-      // Stage 1: Local filtering - remove common words and mastered words
-      chrome.storage.local.get(['glint_vocabulary'], (data) => {
-        const vocab = data.glint_vocabulary || {};
-        const masteredWords = new Set(
-          Object.keys(vocab).filter(w => vocab[w].mastered)
-        );
+      if (isSpaceSeparated(targetLang)) {
+        // Space-separated language scan (English, etc.)
+        var allWords = extractPageWords();
 
-        const filteredWords = allWords.filter(w => {
-          const lower = w.toLowerCase();
-          return !COMMON_WORDS.has(lower) && !masteredWords.has(lower) && lower.length > 2;
+        // Stage 1: Local filtering - remove common words and mastered words
+        chrome.storage.local.get(['glint_vocabulary'], function(data) {
+          var vocab = data.glint_vocabulary || {};
+          var masteredWords = new Set();
+          var vocabKeys = Object.keys(vocab);
+          for (var i = 0; i < vocabKeys.length; i++) {
+            var entry = vocab[vocabKeys[i]];
+            if (entry.mastered) {
+              masteredWords.add(entry.word ? entry.word.toLowerCase() : vocabKeys[i].replace(/^[^:]+:/, ''));
+            }
+          }
+
+          var filteredWords = allWords.filter(function(w) {
+            var lower = w.toLowerCase();
+            return !COMMON_WORDS.has(lower) && !masteredWords.has(lower) && lower.length > 2;
+          });
+
+          if (filteredWords.length === 0) {
+            sendResponse({ success: true, count: 0 });
+            return;
+          }
+
+          var pageTopic = getPageTopic();
+
+          // Stage 2: Send to background for LLM filtering
+          chrome.runtime.sendMessage({
+            type: 'SCAN_PAGE_WORDS',
+            words: filteredWords,
+            topic: pageTopic,
+            url: window.location.href,
+            nativeLang: nativeLang,
+            targetLang: targetLang
+          }, function(response) {
+            if (chrome.runtime.lastError) {
+              sendResponse({ success: false, error: chrome.runtime.lastError.message });
+              return;
+            }
+            if (response && response.success && response.data.words) {
+              var count = annotateScanResultsWords(response.data.words);
+              sendResponse({ success: true, count: count });
+            } else {
+              sendResponse({ success: false, error: (response && response.error) || glintT(nativeLang, 'scanFail') });
+            }
+          });
         });
 
-        if (filteredWords.length === 0) {
+      } else {
+        // CJK language scan — extract text chunks, send to LLM
+        var chunks = extractPageChunks(targetLang);
+
+        if (chunks.length === 0) {
           sendResponse({ success: true, count: 0 });
-          return;
+          return false;
         }
 
-        const pageTopic = getPageTopic();
+        var pageTopic = getPageTopic();
 
-        // Stage 2: Send to background for LLM filtering
         chrome.runtime.sendMessage({
-          type: 'SCAN_PAGE_WORDS',
-          words: filteredWords,
+          type: 'SCAN_PAGE_CHUNKS',
+          chunks: chunks,
           topic: pageTopic,
-          url: window.location.href
-        }, (response) => {
+          url: window.location.href,
+          nativeLang: nativeLang,
+          targetLang: targetLang
+        }, function(response) {
           if (chrome.runtime.lastError) {
             sendResponse({ success: false, error: chrome.runtime.lastError.message });
             return;
           }
           if (response && response.success && response.data.words) {
-            const count = annotateScanResults(response.data.words);
-            sendResponse({ success: true, count });
+            var count = annotateScanResultsCJK(response.data.words);
+            sendResponse({ success: true, count: count });
           } else {
-            sendResponse({ success: false, error: response?.error || '扫描失败' });
+            sendResponse({ success: false, error: (response && response.error) || glintT(nativeLang, 'scanFail') });
           }
         });
-      });
+      }
 
       return true; // Keep channel open for async response
     }
 
     if (msg.type === 'CLEAR_ANNOTATIONS') {
-      const annotations = document.querySelectorAll('.glint-annotation');
-      annotations.forEach(ruby => {
-        const word = ruby.dataset.glintWord;
-        const text = ruby.firstChild?.textContent || word || '';
-        const textNode = document.createTextNode(text);
+      var annotations = document.querySelectorAll('.glint-annotation');
+      annotations.forEach(function(ruby) {
+        var word = ruby.dataset.glintWord;
+        var firstChild = ruby.firstChild;
+        var text = (firstChild && firstChild.textContent) || word || '';
+        var textNode = document.createTextNode(text);
         ruby.parentNode.replaceChild(textNode, ruby);
         textNode.parentNode.normalize();
       });

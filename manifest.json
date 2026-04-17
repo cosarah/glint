@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Glint",
   "version": "1.0.0",
-  "description": "划词翻译与生词管理 - 英文阅读助手",
+  "description": "Immersive word translation and vocabulary management for foreign language reading",
   "permissions": ["storage", "activeTab"],
   "host_permissions": ["https://*/*", "http://*/*"],
   "background": {
@@ -11,7 +11,7 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["content/content.js"],
+      "js": ["i18n/strings.js", "content/content.js"],
       "css": ["content/content.css"],
       "run_at": "document_idle"
     }

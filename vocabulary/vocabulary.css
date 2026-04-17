@@ -76,6 +76,23 @@ header h1 {
 .filter-group {
   display: flex;
   gap: 4px;
+  align-items: center;
+}
+
+.lang-filter {
+  padding: 6px 10px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: #fff;
+  color: #666;
+  font-size: 13px;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.lang-filter:focus {
+  border-color: #3498db;
 }
 
 .filter-btn {

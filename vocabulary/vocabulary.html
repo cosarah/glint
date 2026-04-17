@@ -3,32 +3,34 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Glint 生词本</title>
+  <title>Glint</title>
   <link rel="stylesheet" href="vocabulary.css">
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>Glint 生词本</h1>
+      <h1 data-i18n="vocabTitle"></h1>
       <div class="header-stats">
-        <span id="statsTotal">0 个单词</span>
+        <span id="statsTotal"></span>
         <span class="sep">·</span>
-        <span id="statsMastered">0 个已掌握</span>
+        <span id="statsMastered"></span>
       </div>
     </header>
 
     <div class="toolbar">
       <div class="search-box">
-        <input type="text" id="searchInput" placeholder="搜索单词...">
+        <input type="text" id="searchInput" data-i18n-placeholder="searchPlaceholder">
       </div>
       <div class="filter-group">
-        <button class="filter-btn active" data-filter="all">全部</button>
-        <button class="filter-btn" data-filter="unmastered">未掌握</button>
-        <button class="filter-btn" data-filter="mastered">已掌握</button>
+        <select id="langFilter" class="lang-filter">
+        </select>
+        <button class="filter-btn active" data-filter="all" data-i18n="filterAll"></button>
+        <button class="filter-btn" data-filter="unmastered" data-i18n="filterUnmastered"></button>
+        <button class="filter-btn" data-filter="mastered" data-i18n="filterMastered"></button>
       </div>
       <div class="export-group">
-        <button id="exportJson" class="export-btn">导出 JSON</button>
-        <button id="exportCsv" class="export-btn">导出 CSV</button>
+        <button id="exportJson" class="export-btn" data-i18n="exportJson"></button>
+        <button id="exportCsv" class="export-btn" data-i18n="exportCsv"></button>
       </div>
     </div>
 
@@ -37,11 +39,12 @@
     </div>
 
     <div id="emptyState" class="empty-state" style="display:none;">
-      <p>还没有生词记录</p>
-      <p class="hint">在英文网页上用鼠标中键点击单词开始收集生词</p>
+      <p data-i18n="emptyState"></p>
+      <p class="hint" data-i18n="emptyHint"></p>
     </div>
   </div>
 
+  <script src="../i18n/strings.js"></script>
   <script src="vocabulary.js"></script>
 </body>
 </html>
